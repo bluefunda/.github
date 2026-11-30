@@ -46,7 +46,7 @@ jobs:
       TAG: ${{ inputs.tag }}
     steps:
       - name: Checkout release-foundry
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ inputs.release-foundry-repo }}
           ref: main
