@@ -9,13 +9,16 @@ We build developer tools and AI agents for the SAP ecosystem.
 **ABAPer** is a platform for modern ABAP development — write, test, deploy, and manage ABAP code with AI assistance, from the browser, your editor, or the command line.
 
 ```
-abaper-editor (Web IDE)  ──┐
-abaper-vscode (VS Code)  ──┤──► abaper-gw (gateway + AI) ──► SAP ADT
-abaper        (CLI/TUI)  ──┤
-abaper-eclipse (Eclipse) ──┘
+abaper (CLI · TUI · LSP · Go SDK) ───────────────────────────────┐
+                                                                 │
+abaper-mcp    (Claude Code, Cursor) ──────────┐                  ├── ADT ──► SAP system
+abaper-editor (Web IDE) ──┐                   ├──► abaper serve ─┘
+abaper-vscode (VS Code) ──┴──► ABAPer gateway ┘    (REST backend)
+
+AI agents in every client run on the BlueFunda AI platform.
 ```
 
-All clients share the same backend and AI capabilities.
+The `abaper` CLI and the `abaper serve` backend are built from the [bluefunda-ai](https://github.com/bluefunda/bluefunda-ai) monorepo. The CLI talks to SAP over ADT directly; the Web IDE, VS Code extension and MCP server go through the `abaper serve` REST backend.
 
 ### Clients
 
@@ -24,7 +27,7 @@ All clients share the same backend and AI capabilities.
 | [abaper-editor](https://github.com/bluefunda/abaper-editor) | Browser-based ABAP IDE — Monaco editor, no install | [abaper.bluefunda.com](https://abaper.bluefunda.com) |
 | [abaper-vscode](https://github.com/bluefunda/abaper-vscode) | AI-powered ABAP assistant for VS Code | [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=bluefunda.abaper) |
 | [abaper](https://github.com/bluefunda/bluefunda-ai/tree/main/abaper) | CLI, TUI, language server, and Go SDK — terminal workflows, scripting, CI/CD. Built from the [bluefunda-ai](https://github.com/bluefunda/bluefunda-ai) monorepo alongside `bai` | `brew install --cask abaper` or `curl -fsSL bluefunda.com/abaper/install.sh \| sh` |
-| [abaper-eclipse](https://github.com/bluefunda/abaper-eclipse) | Eclipse / ADT plugin _(coming soon)_ | — |
+| [abaper-mcp](https://github.com/bluefunda/abaper-mcp) | MCP server — connect Claude Code, Claude Desktop, Cursor or Windsurf to your SAP system | `curl -fsSL https://raw.githubusercontent.com/bluefunda/abaper-mcp/main/install-claude-code.sh \| sh` |
 
 ### Which client should I use?
 
@@ -34,7 +37,7 @@ All clients share the same backend and AI capabilities.
 | Work inside VS Code | **abaper-vscode** extension |
 | Use the terminal, write shell scripts, or run in CI/CD | **abaper CLI** |
 | Build SAP tooling in Go | **abaper SDK** (`github.com/bluefunda/bluefunda-ai/abaper/lib`) |
-| Keep using Eclipse ADT | **abaper-eclipse** _(coming soon)_ |
+| Use Claude Code, Cursor or another AI assistant with my SAP system | **abaper-mcp** |
 
 ### Feature comparison
 
@@ -65,6 +68,9 @@ curl -fsSL bluefunda.com/abaper/install.sh | sh
 abaper login
 abaper system add --host https://my-sap:44300 -u USER -p PASS
 abaper   # opens interactive TUI
+
+# Claude Code (installs abaper + abaper-mcp and registers the MCP server)
+curl -fsSL https://raw.githubusercontent.com/bluefunda/abaper-mcp/main/install-claude-code.sh | sh
 ```
 
 ---
@@ -83,6 +89,7 @@ abaper   # opens interactive TUI
 |------------|-------------|
 | [bluefunda-ai](https://github.com/bluefunda/bluefunda-ai) | CLIs for BlueFunda AI — TUI, chat, agentic coding, MCP (`bai` binary, with ABAP commands under `bai abap` and BlueRequests under `bai requests`), the ABAPer CLI (`abaper`) and the BlueRequests CLI (`breq`) |
 | [llmrouter](https://github.com/bluefunda/llmrouter) | LLM router for model selection and request routing |
+| [odata-mcp](https://github.com/bluefunda/odata-mcp) | MCP server for any OData v2/v4 service — ask questions in natural language, get live data from SAP and other OData sources |
 
 ---
 
@@ -107,5 +114,5 @@ abaper   # opens interactive TUI
 |------------|-------------|
 | [btp-go](https://github.com/bluefunda/btp-go) | stdlib-only Go libraries for SAP BTP — XSUAA, Connectivity, Destination, service bindings |
 | [abap-odata-test](https://github.com/bluefunda/abap-odata-test) | ABAP library for OData endpoint testing and assertions |
-| [xpro-free](https://github.com/bluefunda/xpro-free) | XPro Free Edition — XML processing toolchain |
+| [xpro-oss](https://github.com/bluefunda/xpro-oss) | Config-driven XML ingestion daemon — files in, PostgreSQL / Oracle / SAP HANA out. Pure Go, no CGO |
 | [homebrew-tap](https://github.com/bluefunda/homebrew-tap) | Homebrew formulae for BlueFunda CLIs |
