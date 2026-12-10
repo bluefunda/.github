@@ -87,24 +87,9 @@ curl -fsSL https://raw.githubusercontent.com/bluefunda/abaper-mcp/main/install-c
 
 | Repository | Description |
 |------------|-------------|
-| [bluefunda-ai](https://github.com/bluefunda/bluefunda-ai) | CLIs for BlueFunda AI — TUI, chat, agentic coding, MCP (`bai` binary, with ABAP commands under `bai abap` and BlueRequests under `bai requests`), the ABAPer CLI (`abaper`) and the BlueRequests CLI (`breq`) |
+| [bluefunda-ai](https://github.com/bluefunda/bluefunda-ai) | CLIs for BlueFunda AI — TUI, chat, agentic coding, MCP (`bai` binary, with ABAP commands under `bai abap`) and the ABAPer CLI (`abaper`) |
 | [llmrouter](https://github.com/bluefunda/llmrouter) | LLM router for model selection and request routing |
 | [odata-mcp](https://github.com/bluefunda/odata-mcp) | MCP server for any OData v2/v4 service — ask questions in natural language, get live data from SAP and other OData sources |
-
----
-
-## BlueRequests
-
-**BlueRequests** is an event-driven change and release management platform for SAP — manage transport requests, change orders, approvals, and release workflows from the CLI or a TUI dashboard.
-
-### Getting started
-
-- **CLI** — `brew tap bluefunda/tap && brew install --cask breq`, or `bai requests` if you already use bai
-- **Learn more** — [bluefunda.com](https://bluefunda.com)
-
-| Repository | Description |
-|------------|-------------|
-| [breq](https://github.com/bluefunda/bluefunda-ai/tree/main/breq) | CLI for BlueRequests change and release management (`breq` binary). Built from the [bluefunda-ai](https://github.com/bluefunda/bluefunda-ai) monorepo alongside `bai` |
 
 ---
 
