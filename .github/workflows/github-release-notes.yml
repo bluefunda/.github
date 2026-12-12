@@ -57,7 +57,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: _rf/go.mod
-          cache: ${{ !contains(inputs.runner, 'self-hosted') }}
+          cache: ${{ runner.environment == 'github-hosted' }}
           cache-dependency-path: _rf/go.sum
 
       - name: Build
