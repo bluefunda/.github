@@ -29,9 +29,9 @@ Release → docker-deploy → gitops (Komodo) + github-release-notes
 
 ## Available workflows (consumed via `uses: bluefunda/.github/.github/workflows/<name>.yml@main`)
 
-- `go-review.yml` — posts advisory Claude Code review as PR comment; requires `ANTHROPIC_API_KEY`
+- `go-review.yml` — posts an advisory review as a PR comment, run by BlueFunda AI (`bai`, headless, no tools; `model` input, default `qwen-coder`) as a service user; needs `BAI_CLIENT_SECRET` (and `BAI_CLIENT_ID` if not `bai-review`), skips with a note without it
 - `go-ci.yml` — build, test, lint with the pinned Go version; use `goprivate: github.com/bluefunda/*` for repos with private deps, `runner: self-hosted` for private repos
-- `ts-review.yml` — posts advisory TypeScript review as PR comment; requires `ANTHROPIC_API_KEY`
+- `ts-review.yml` — the same for TypeScript
 - `ts-ci.yml` — typecheck, test, build, lint for TypeScript/Node.js repos
 - `release-please.yml` — version bump, CHANGELOG, release PR; outputs `release_created` + `tag_name`; `auto-merge: true` approves and auto-merges the release PR
 - `docker-deploy.yml` — build image, push GHCR, update gitops compose file for Komodo; checks the Dockerfile standard (`dockerfile-policy: warn|enforce|off`, default `warn`)

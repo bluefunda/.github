@@ -1,5 +1,7 @@
 name: TypeScript Review (Advisory)
 
+# Advisory review of a PR's diff with BlueFunda AI: bai, headless, no tools,
+# signed in as a service user through the client-credentials grant.
 on:
   workflow_call:
     inputs:
@@ -7,85 +9,143 @@ on:
         description: 'Pull request number to review and comment on'
         required: true
         type: number
+      model:
+        description: 'bai model for the review (see `bai model list`), e.g. qwen-coder or ergo'
+        required: false
+        type: string
+        default: qwen-coder
+      keycloak-token-url:
+        description: Token endpoint of the reviewing service user's realm
+        required: false
+        type: string
+        default: https://auth.bluefunda.com/realms/individual/protocol/openid-connect/token
     secrets:
       GH_PAT:
-        description: 'GitHub PAT for PR comments'
+        description: 'GitHub PAT for PR comments and fetching the review prompt'
+        required: false
+      BAI_CLIENT_ID:
+        description: 'Confidential Keycloak client of the reviewing service user (default bai-review)'
+        required: false
+      BAI_CLIENT_SECRET:
+        description: 'Its client secret. Without it the review is skipped with a note.'
         required: false
       ANTHROPIC_API_KEY:
-        description: 'Anthropic API key for Claude Code'
-        required: true
+        description: 'Deprecated and unused (reviews run on bai); still accepted so existing callers keep working.'
+        required: false
 
 jobs:
   ts-review:
     name: Advisory TypeScript Review
+    # Review a PR once it's ready, and again on demand with the "review" label:
+    # skip drafts, bot PRs (Dependabot, release-please) and other labels.
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      !startsWith(github.event.pull_request.head.ref, 'release-please--') &&
+      !contains(github.event.pull_request.labels.*.name, 'autorelease: pending') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'review')
+    # Only the latest push is reviewed.
+    concurrency:
+      group: ts-review-${{ github.repository }}-${{ inputs.pr-number }}
+      cancel-in-progress: true
     runs-on: ${{ github.event.repository.private && 'self-hosted' || 'ubuntu-latest' }}
     permissions:
       pull-requests: write
       contents: read
+    env:
+      GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
     steps:
-      - uses: actions/checkout@v7
-
       - name: Fetch ts-review prompt
-        env:
-          GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
         run: |
           gh api repos/bluefunda/.github/contents/.claude/commands/ts-review.md \
-            --jq '.content' | base64 -d > $RUNNER_TEMP/ts-review-prompt.md
+            --jq '.content' | base64 -d > "$RUNNER_TEMP/ts-review-prompt.md"
 
       - name: Get PR diff
-        env:
-          GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
         run: |
           gh pr diff ${{ inputs.pr-number }} \
-            --repo "${{ github.repository }}" > $RUNNER_TEMP/pr.diff
+            --repo "${{ github.repository }}" > "$RUNNER_TEMP/pr.diff"
 
-      # Self-hosted runners have no Node.js; install it, and Claude Code per
-      # job under RUNNER_TEMP (not -g), like every path a self-hosted job uses.
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-
-      - name: Install Claude Code CLI
+      # The latest bai release, per job under RUNNER_TEMP (self-hosted runners
+      # share a machine), checked against the release's checksums.
+      - name: Install bai
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          npm install --no-fund --no-audit --prefix "$RUNNER_TEMP/claude-code" @anthropic-ai/claude-code
-          echo "$RUNNER_TEMP/claude-code/node_modules/.bin" >> "$GITHUB_PATH"
+          case "$(uname -m)" in
+            x86_64) arch=amd64 ;;
+            aarch64|arm64) arch=arm64 ;;
+            *) echo "unsupported arch $(uname -m)"; exit 1 ;;
+          esac
+          dir="$RUNNER_TEMP/bai"
+          mkdir -p "$dir"
+          gh release download --repo bluefunda/bluefunda-ai --dir "$dir" \
+            --pattern "bai_*_linux_${arch}.tar.gz" --pattern checksums.txt
+          (cd "$dir" && grep -E "  bai_[^ ]+_linux_${arch}\.tar\.gz\$" checksums.txt | sha256sum -c -)
+          tar -xzf "$dir"/bai_*_linux_"${arch}".tar.gz -C "$dir" bai
+          echo "$dir" >> "$GITHUB_PATH"
 
       - name: Run ts-review on PR diff
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MODEL: ${{ inputs.model }}
+          KEYCLOAK_TOKEN_URL: ${{ inputs.keycloak-token-url }}
+          BAI_CLIENT_ID: ${{ secrets.BAI_CLIENT_ID || 'bai-review' }}
+          BAI_CLIENT_SECRET: ${{ secrets.BAI_CLIENT_SECRET }}
         run: |
+          if [ -z "$BAI_CLIENT_SECRET" ]; then
+            echo "_Review skipped: no \`BAI_CLIENT_SECRET\` was passed to the workflow._" > "$RUNNER_TEMP/review.md"
+            exit 0
+          fi
           {
-            cat $RUNNER_TEMP/ts-review-prompt.md
+            cat "$RUNNER_TEMP/ts-review-prompt.md"
             echo ""
             echo "---"
             echo "Apply the above review framework to the following PR diff only."
             echo "Focus your findings on the changed code — do not review unchanged code."
             echo ""
-            cat $RUNNER_TEMP/pr.diff
-          } > $RUNNER_TEMP/full-prompt.txt
+            cat "$RUNNER_TEMP/pr.diff"
+          } > "$RUNNER_TEMP/full-prompt.txt"
 
-          # The prompt goes in on stdin: as a single argument a large diff
-          # would exceed the kernel's 128 KB per-argument limit.
-          claude -p "Follow the review instructions in the input; the PR diff is at its end." \
-            --output-format text \
-            --max-turns 1 \
+          # bai fetches a fresh service token whenever it needs one; the
+          # secret stays in this process's environment, never on a command line.
+          export BAI_TOKEN_COMMAND='curl -sSf --data-urlencode grant_type=client_credentials --data-urlencode "client_id=$BAI_CLIENT_ID" --data-urlencode "client_secret=$BAI_CLIENT_SECRET" "$KEYCLOAK_TOKEN_URL" | sed -n "s/.*\"access_token\":\"\([^\"]*\)\".*/\1/p"'
+          # A home of its own: bai keeps config, sessions and audit logs there.
+          export HOME="$RUNNER_TEMP/bai-home"
+          mkdir -p "$HOME"
+          # The prompt goes in on stdin: a large diff exceeds the 128 KB
+          # per-argument limit.
+          bai -p --no-tools -m "$MODEL" --output-format text \
             < "$RUNNER_TEMP/full-prompt.txt" \
-            > "$RUNNER_TEMP/review.md" 2>&1 || true
+            > "$RUNNER_TEMP/review.md" 2> "$RUNNER_TEMP/bai.err" || true
 
-          if [ ! -s $RUNNER_TEMP/review.md ]; then
-            echo "_ts-review produced no output — check that ANTHROPIC_API_KEY is set._" \
-              > $RUNNER_TEMP/review.md
+          if [ ! -s "$RUNNER_TEMP/review.md" ]; then
+            {
+              echo "_ts-review produced no output. bai said:_"
+              echo '```'
+              tail -n 20 "$RUNNER_TEMP/bai.err"
+              echo '```'
+            } > "$RUNNER_TEMP/review.md"
           fi
 
       - name: Post advisory comment
         env:
-          GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
+          MODEL: ${{ inputs.model }}
         run: |
+          # One comment per PR: update the previous review (found by its
+          # marker) instead of adding a new comment on every run.
+          marker='<!-- bluefunda-advisory-review:ts -->'
           {
-            echo "> **Advisory TypeScript Review** — informational only, not a blocking check."
+            echo "$marker"
+            echo "> **Advisory TypeScript Review** (BlueFunda AI, \`$MODEL\`) — informational only, not a blocking check."
             echo ""
-            cat $RUNNER_TEMP/review.md
-          } > $RUNNER_TEMP/comment.md
-          gh pr comment ${{ inputs.pr-number }} \
-            --repo "${{ github.repository }}" \
-            --body-file $RUNNER_TEMP/comment.md
+            cat "$RUNNER_TEMP/review.md"
+          } > "$RUNNER_TEMP/comment.md"
+          id=$(gh api --paginate "repos/${{ github.repository }}/issues/${{ inputs.pr-number }}/comments" \
+            --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | tail -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" \
+              -F body=@"$RUNNER_TEMP/comment.md" --jq .html_url
+          else
+            gh pr comment ${{ inputs.pr-number }} \
+              --repo "${{ github.repository }}" \
+              --body-file "$RUNNER_TEMP/comment.md"
+          fi
