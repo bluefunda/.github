@@ -10,6 +10,7 @@ This is the `bluefunda/.github` repo — org-wide CI/CD configuration for all bl
 | `.github/PULL_REQUEST_TEMPLATE.md` | Org-wide PR template |
 | `.claude/commands/go-review.md` | `/go-review` slash command — idiomatic Go audit prompt |
 | `.claude/commands/ts-review.md` | `/ts-review` slash command — idiomatic TypeScript audit prompt |
+| `review/pr-review.md` | Prompt for the CI reviews: one PR's diff, findings on changed lines only (`{{LANGUAGE}}` is filled in by the workflow) |
 | `.github/actions/versions/` | Org version pins (Go toolchain, base images) and the composite action that exposes them |
 | `.github/actions/setup-go/` | Composite action used by the Go workflows: pinned Go, `GOTOOLCHAIN=local`, private modules, optional protoc; safe on self-hosted runners |
 | `docs/versions.md` | How the version pins work and how to upgrade them |
@@ -43,8 +44,7 @@ Release → docker-deploy → gitops (Komodo) + github-release-notes
 
 - Do not duplicate workflow logic across repos — add it here and reference via `workflow_call`
 - Every workflow must work on self-hosted runners too: no `sudo`, no `git config --global` with tokens, per-job paths under `$RUNNER_TEMP`, rootless Docker
-- The `/go-review` prompt in `.claude/commands/go-review.md` is fetched at runtime by `go-review.yml` — keep it up to date here
-- The `/ts-review` prompt in `.claude/commands/ts-review.md` is fetched at runtime by `ts-review.yml` — keep it up to date here
+- `go-review.yml` / `ts-review.yml` build their prompt at runtime from `review/pr-review.md` plus sections 1–7 (the checklists) of `.claude/commands/go-review.md` / `ts-review.md`; keep the `# 1. …` to `# 8. Deliverables` headings, which the workflows cut on
 - Go and base image versions are pinned once in `.github/actions/versions/Dockerfile` ([docs/versions.md](docs/versions.md)); never hard-code them in a workflow or repo
 - Dockerfiles must follow [docs/dockerfile.md](docs/dockerfile.md) — non-root runtime user, pinned base images, `GH_PAT` only via `.netrc` in the builder stage
 - `profile/README.md` is public-facing; keep it product-focused, not engineering-internal

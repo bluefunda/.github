@@ -78,7 +78,7 @@ Required org secrets (already configured for private repos):
 
 ## Claude Code Commands
 
-[`.claude/commands/go-review.md`](.claude/commands/go-review.md) — the `/go-review` slash command prompt. Available in any Claude Code session opened in a bluefunda repo. Also fetched at runtime by the `go-review.yml` workflow so the CI review always uses the latest version.
+[`.claude/commands/go-review.md`](.claude/commands/go-review.md) — the `/go-review` slash command prompt. Available in any Claude Code session opened in a bluefunda repo. The CI review (`go-review.yml`) fetches its checklist sections (1–7) at runtime and wraps them in [`review/pr-review.md`](review/pr-review.md), a prompt for reviewing one PR's diff: findings on changed lines only, no repository-wide summary or score.
 
 ---
 

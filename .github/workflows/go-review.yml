@@ -55,8 +55,13 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
     steps:
-      - name: Fetch go-review prompt
+      # The PR-review prompt, plus the checklist sections of the go-review
+      # audit prompt (sections 1-7; its "Deliverables" ask for a repository
+      # audit, which a diff can't support).
+      - name: Fetch review prompts
         run: |
+          gh api repos/bluefunda/.github/contents/review/pr-review.md \
+            --jq '.content' | base64 -d > "$RUNNER_TEMP/pr-review.md"
           gh api repos/bluefunda/.github/contents/.claude/commands/go-review.md \
             --jq '.content' | base64 -d > "$RUNNER_TEMP/go-review-prompt.md"
 
@@ -96,13 +101,15 @@ jobs:
             exit 0
           fi
           {
-            cat "$RUNNER_TEMP/go-review-prompt.md"
+            sed 's/{{LANGUAGE}}/Go/g' "$RUNNER_TEMP/pr-review.md"
+            awk '/^# 1\. /{p=1} /^# 8\. Deliverables/{p=0} p' "$RUNNER_TEMP/go-review-prompt.md"
             echo ""
             echo "---"
-            echo "Apply the above review framework to the following PR diff only."
-            echo "Focus your findings on the changed code — do not review unchanged code."
+            echo "## The pull request diff"
             echo ""
+            echo '```diff'
             cat "$RUNNER_TEMP/pr.diff"
+            echo '```'
           } > "$RUNNER_TEMP/full-prompt.txt"
 
           # bai fetches a fresh service token whenever it needs one; the
