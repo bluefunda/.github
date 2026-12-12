@@ -30,40 +30,51 @@ jobs:
           GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
         run: |
           gh api repos/bluefunda/.github/contents/.claude/commands/go-review.md \
-            --jq '.content' | base64 -d > /tmp/go-review-prompt.md
+            --jq '.content' | base64 -d > $RUNNER_TEMP/go-review-prompt.md
 
       - name: Get PR diff
         env:
           GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
         run: |
           gh pr diff ${{ inputs.pr-number }} \
-            --repo "${{ github.repository }}" > /tmp/pr.diff
+            --repo "${{ github.repository }}" > $RUNNER_TEMP/pr.diff
+
+      # Self-hosted runners have no Node.js; install it, and Claude Code per
+      # job under RUNNER_TEMP (not -g), like every path a self-hosted job uses.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
 
       - name: Install Claude Code CLI
-        run: npm install -g @anthropic-ai/claude-code
+        run: |
+          npm install --no-fund --no-audit --prefix "$RUNNER_TEMP/claude-code" @anthropic-ai/claude-code
+          echo "$RUNNER_TEMP/claude-code/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Run go-review on PR diff
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           {
-            cat /tmp/go-review-prompt.md
+            cat $RUNNER_TEMP/go-review-prompt.md
             echo ""
             echo "---"
             echo "Apply the above review framework to the following PR diff only."
             echo "Focus your findings on the changed code — do not review unchanged code."
             echo ""
-            cat /tmp/pr.diff
-          } > /tmp/full-prompt.txt
+            cat $RUNNER_TEMP/pr.diff
+          } > $RUNNER_TEMP/full-prompt.txt
 
-          claude -p "$(cat /tmp/full-prompt.txt)" \
+          # The prompt goes in on stdin: as a single argument a large diff
+          # would exceed the kernel's 128 KB per-argument limit.
+          claude -p "Follow the review instructions in the input; the PR diff is at its end." \
             --output-format text \
             --max-turns 1 \
-            > /tmp/review.md 2>&1 || true
+            < "$RUNNER_TEMP/full-prompt.txt" \
+            > "$RUNNER_TEMP/review.md" 2>&1 || true
 
-          if [ ! -s /tmp/review.md ]; then
+          if [ ! -s $RUNNER_TEMP/review.md ]; then
             echo "_go-review produced no output — check that ANTHROPIC_API_KEY is set._" \
-              > /tmp/review.md
+              > $RUNNER_TEMP/review.md
           fi
 
       - name: Post advisory comment
@@ -73,8 +84,8 @@ jobs:
           {
             echo "> **Advisory Go Review** — informational only, not a blocking check."
             echo ""
-            cat /tmp/review.md
-          } > /tmp/comment.md
+            cat $RUNNER_TEMP/review.md
+          } > $RUNNER_TEMP/comment.md
           gh pr comment ${{ inputs.pr-number }} \
             --repo "${{ github.repository }}" \
-            --body-file /tmp/comment.md
+            --body-file $RUNNER_TEMP/comment.md
