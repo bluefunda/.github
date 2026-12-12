@@ -80,7 +80,7 @@ jobs:
           gh-pat: ${{ secrets.GH_PAT }}
           goprivate: ${{ inputs.goprivate }}
           working-directory: ${{ inputs.working-directory }}
-          cache: ${{ !contains(inputs.runner, 'self-hosted') }}
+          cache: ${{ runner.environment == 'github-hosted' }}
           protobuf: ${{ inputs.run-protobuf }}
           protoc-version: ${{ inputs.protoc-version }}
 
@@ -119,7 +119,7 @@ jobs:
           gh-pat: ${{ secrets.GH_PAT }}
           goprivate: ${{ inputs.goprivate }}
           working-directory: ${{ inputs.working-directory }}
-          cache: ${{ !contains(inputs.runner, 'self-hosted') }}
+          cache: ${{ runner.environment == 'github-hosted' }}
           protobuf: ${{ inputs.run-protobuf }}
           protoc-version: ${{ inputs.protoc-version }}
 
@@ -149,7 +149,7 @@ jobs:
           gh-pat: ${{ secrets.GH_PAT }}
           goprivate: ${{ inputs.goprivate }}
           working-directory: ${{ inputs.working-directory }}
-          cache: ${{ !contains(inputs.runner, 'self-hosted') }}
+          cache: ${{ runner.environment == 'github-hosted' }}
           protobuf: ${{ inputs.run-protobuf }}
           protoc-version: ${{ inputs.protoc-version }}
 
@@ -159,7 +159,28 @@ jobs:
 
       - run: go mod download
 
+      # golangci-lint-action unpacks the binary into $HOME, which every
+      # self-hosted runner on one machine shares (same user): a job replacing
+      # it while another job ran it failed with "Text file busy". Install it
+      # per job under RUNNER_TEMP instead, checked against the release's
+      # checksums, and let the action use it from PATH.
+      - name: Install golangci-lint
+        env:
+          VERSION: ${{ inputs.golangci-lint-version }}
+        run: |
+          v="${VERSION#v}"
+          f="golangci-lint-${v}-$(go env GOOS)-$(go env GOARCH).tar.gz"
+          base="https://github.com/golangci/golangci-lint/releases/download/v${v}"
+          dir="$RUNNER_TEMP/golangci-lint"
+          mkdir -p "$dir"
+          curl -sSfL -o "$dir/$f" "$base/$f"
+          curl -sSfL "$base/golangci-lint-${v}-checksums.txt" | grep "  ${f}\$" > "$dir/sum.txt"
+          (cd "$dir" && sha256sum -c sum.txt)
+          tar -xzf "$dir/$f" -C "$dir" --strip-components=1
+          echo "$dir" >> "$GITHUB_PATH"
+        working-directory: .
+
       - uses: golangci/golangci-lint-action@v9
         with:
-          version: ${{ inputs.golangci-lint-version }}
+          install-mode: none
           working-directory: ${{ inputs.working-directory }}
