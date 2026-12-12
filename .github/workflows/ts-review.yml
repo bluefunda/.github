@@ -36,6 +36,18 @@ on:
 jobs:
   ts-review:
     name: Advisory TypeScript Review
+    # Review a PR once it's ready, and again on demand with the "review" label:
+    # skip drafts, bot PRs (Dependabot, release-please) and other labels.
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      !startsWith(github.event.pull_request.head.ref, 'release-please--') &&
+      !contains(github.event.pull_request.labels.*.name, 'autorelease: pending') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'review')
+    # Only the latest push is reviewed.
+    concurrency:
+      group: ts-review-${{ github.repository }}-${{ inputs.pr-number }}
+      cancel-in-progress: true
     runs-on: ${{ github.event.repository.private && 'self-hosted' || 'ubuntu-latest' }}
     permissions:
       pull-requests: write
@@ -118,11 +130,22 @@ jobs:
         env:
           MODEL: ${{ inputs.model }}
         run: |
+          # One comment per PR: update the previous review (found by its
+          # marker) instead of adding a new comment on every run.
+          marker='<!-- bluefunda-advisory-review:ts -->'
           {
+            echo "$marker"
             echo "> **Advisory TypeScript Review** (BlueFunda AI, \`$MODEL\`) — informational only, not a blocking check."
             echo ""
             cat "$RUNNER_TEMP/review.md"
           } > "$RUNNER_TEMP/comment.md"
-          gh pr comment ${{ inputs.pr-number }} \
-            --repo "${{ github.repository }}" \
-            --body-file "$RUNNER_TEMP/comment.md"
+          id=$(gh api --paginate "repos/${{ github.repository }}/issues/${{ inputs.pr-number }}/comments" \
+            --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | tail -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" \
+              -F body=@"$RUNNER_TEMP/comment.md" --jq .html_url
+          else
+            gh pr comment ${{ inputs.pr-number }} \
+              --repo "${{ github.repository }}" \
+              --body-file "$RUNNER_TEMP/comment.md"
+          fi
