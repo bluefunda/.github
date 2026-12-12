@@ -12,7 +12,7 @@ Every bluefunda Go repo should follow this end-to-end flow:
 
 ```
 PR opened
-  └─ go-review.yml          advisory Claude Code review posted as PR comment (non-blocking)
+  └─ go-review.yml          advisory BlueFunda AI (bai) review posted as PR comment (non-blocking)
   └─ pr-title-check.yml     conventional commit format enforced
 
 PR merged to main
@@ -40,7 +40,7 @@ uses: bluefunda/.github/.github/workflows/<name>.yml@main
 
 | Workflow | Trigger point | Purpose |
 |---|---|---|
-| `go-review.yml` | PR opened / updated | Advisory Claude Code review comment |
+| `go-review.yml` | PR opened / updated | Advisory review comment by BlueFunda AI (`bai`) |
 | `go-ci.yml` | PR + push to main | Build, test, lint |
 | `release-please.yml` | Push to main | Version bump + CHANGELOG + release PR |
 | `docker-deploy.yml` | After release | Check Dockerfile standard, build image, push GHCR, update gitops |
@@ -72,7 +72,7 @@ Required org secrets (already configured for private repos):
 | Secret | Used by |
 |---|---|
 | `GH_PAT` | All workflows that push commits or access private modules |
-| `ANTHROPIC_API_KEY` | `go-review.yml` |
+| `BAI_CLIENT_SECRET` (+ `BAI_CLIENT_ID` if not `bai-review`) | `go-review.yml`, `ts-review.yml`: the reviewing service user's confidential Keycloak client (client-credentials grant) |
 
 ---
 
