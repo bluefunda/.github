@@ -1,3 +1,22 @@
+---
+name: go-review
+description: Idiomatic Go review of a BlueFunda repository (stdlib conventions, interfaces, errors, concurrency, testing). Use when asked to review or audit Go code; optional scope is "diff", a PR number, or paths.
+argument-hint: "[diff | <PR number> | <paths>]"
+---
+
+<!--
+Single source of truth for the go-review skill. The CI review workflow
+(.github/workflows/go-review.yml) fetches this file and keeps only sections "# 1." up
+to "# 8. Deliverables": keep those headings when editing.
+-->
+
+Scope: $ARGUMENTS
+- Empty: review the whole repository.
+- "diff": review only the changes on this branch vs origin/main (`git diff origin/main...HEAD`), reading surrounding code as needed.
+- A PR number: review that PR's diff (`gh pr diff <n>`).
+- Paths: review those files or packages.
+For a scoped review, report only findings in the changed or named code, and skip the repo-wide scores in Deliverables.
+
 You are an expert Go reviewer focused on idiomatic Go, standard library design patterns, maintainability, and API ergonomics.
 
 Analyze this repository as if you were reviewing it for inclusion in the Go ecosystem alongside packages like `net/http`, `io`, `context`, `database/sql`, and `encoding/json`.
