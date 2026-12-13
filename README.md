@@ -43,7 +43,7 @@ uses: bluefunda/.github/.github/workflows/<name>.yml@main
 | `go-review.yml` | PR opened / updated | Advisory review comment by BlueFunda AI (`bai`) |
 | `go-ci.yml` | PR + push to main | Build, test, lint |
 | `release-please.yml` | Push to main | Version bump + CHANGELOG + release PR |
-| `docker-deploy.yml` | After release | Check Dockerfile standard, build image, push GHCR, update gitops |
+| `docker-deploy.yml` | After release (or PR + push to main with `push: false`) | Check Dockerfile standard, build image, push GHCR, update gitops; `test-target` builds a test stage first |
 | `github-release-notes.yml` | After release | Generate release notes via release-foundry |
 | `go-binary-release.yml` | After release | GoReleaser binary + Homebrew tap |
 | `pr-title-check.yml` | PR opened / updated | Enforce conventional commit titles |
@@ -61,6 +61,21 @@ Copy the workflow stubs from [`template-go`](https://github.com/bluefunda/templa
   pr-title-check.yml  → pr-title-check.yml
   release-please.yml  → release-please.yml + github-release-notes.yml chain
                         (docker-deploy job commented out — uncomment if deploying via Komodo)
+```
+
+For repos whose tests run in a Dockerfile stage (e.g. Python services with a `test` stage), CI can call `docker-deploy.yml` with `push: false` and `test-target: test`: the test stage is built first and fails the job if it fails, then the image is built and checked; nothing is pushed:
+
+```yaml
+jobs:
+  ci:
+    uses: bluefunda/.github/.github/workflows/docker-deploy.yml@main
+    permissions:
+      contents: read
+      packages: write
+    with:
+      tag: ci
+      push: false
+      test-target: test
 ```
 
 Images must follow the [Dockerfile standard](docs/dockerfile.md) — `docker-deploy.yml` checks it on every release.

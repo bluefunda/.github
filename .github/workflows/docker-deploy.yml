@@ -66,6 +66,15 @@ on:
         required: false
         type: boolean
         default: true
+      test-target:
+        description: >
+          Dockerfile target to build first, e.g. 'test' for a stage that runs
+          the test suite. It builds for the runner's platform with the same
+          context, file and build args, is never pushed, and fails the job if
+          it fails. Empty (default) skips it.
+        required: false
+        type: string
+        default: ''
     secrets:
       GH_PAT:
         description: GitHub PAT — required for private module build args and gitops update.
@@ -174,8 +183,8 @@ jobs:
             exit 1
           fi
 
-      - name: Resolve native platform for policy check
-        if: inputs.dockerfile-policy != 'off'
+      - name: Resolve native platform for test and policy check builds
+        if: inputs.test-target != '' || inputs.dockerfile-policy != 'off'
         id: native
         env:
           PLATFORMS: ${{ inputs.platforms }}
@@ -190,6 +199,27 @@ jobs:
             NATIVE="${PLATFORMS%%,*}"
           fi
           echo "platform=$NATIVE" >> "$GITHUB_OUTPUT"
+
+      # Builds the test target (e.g. a stage that runs pytest) before the image.
+      # The result stays in the build cache; nothing is loaded or pushed.
+      - name: Build test target
+        if: inputs.test-target != ''
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ inputs.context }}
+          file: ${{ steps.dockerfile.outputs.path }}
+          target: ${{ inputs.test-target }}
+          push: false
+          outputs: type=cacheonly
+          platforms: ${{ steps.native.outputs.platform }}
+          build-args: |
+            GH_PAT=${{ secrets.GH_PAT }}
+            GO_VERSION=${{ steps.pins.outputs.go-version }}
+            GO_IMAGE=${{ steps.pins.outputs.go-image }}
+            ALPINE_IMAGE=${{ steps.pins.outputs.alpine-image }}
+            DISTROLESS_IMAGE=${{ steps.pins.outputs.distroless-image }}
+            ${{ inputs.build-args }}
+          cache-from: type=gha
 
       # Single-platform build loaded locally so the image config can be inspected
       # before anything is pushed. Its layers are reused by the multi-arch build below.

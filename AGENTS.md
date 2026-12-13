@@ -35,7 +35,7 @@ Release → docker-deploy → gitops (Komodo) + github-release-notes
 - `ts-review.yml` — the same for TypeScript
 - `ts-ci.yml` — typecheck, test, build, lint for TypeScript/Node.js repos
 - `release-please.yml` — version bump, CHANGELOG, release PR; outputs `release_created` + `tag_name`; `auto-merge: true` approves and auto-merges the release PR
-- `docker-deploy.yml` — build image, push GHCR, update gitops compose file for Komodo; checks the Dockerfile standard (`dockerfile-policy: warn|enforce|off`, default `warn`)
+- `docker-deploy.yml` — build image, push GHCR, update gitops compose file for Komodo; checks the Dockerfile standard (`dockerfile-policy: warn|enforce|off`, default `warn`); `test-target: test` builds that Dockerfile stage first and fails the job if it fails (never pushed); `push: false` builds and checks without pushing or touching gitops, for PR CI
 - `github-release-notes.yml` — generate PR-based release notes via the release-foundry tool (release-foundry is the tool; its workflow copies forward here)
 - `go-binary-release.yml` — GoReleaser + Homebrew tap for CLI tools; `goreleaser-runner: macos-latest` to sign/notarize darwin binaries (no Docker on macOS)
 - `pr-title-check.yml` — enforce conventional commit titles
