@@ -1,6 +1,6 @@
 # Org version pins
 
-The Go toolchain and the base images used by every bluefunda build are pinned in one file:
+The Go toolchain, the base images and the static site toolchain (Hugo, Node) used by every bluefunda build are pinned in one file:
 [`.github/actions/versions/Dockerfile`](../.github/actions/versions/Dockerfile).
 
 | Stage | Pins | Used by |
@@ -8,6 +8,8 @@ The Go toolchain and the base images used by every bluefunda build are pinned in
 | `go` | Go builder image, tag + digest. Its tag also sets the Go toolchain version. | `go-ci`, `go-binary-release`, `docker-deploy` |
 | `alpine` | Alpine runtime image, tag + digest | `docker-deploy` |
 | `distroless` | `gcr.io/distroless/static:nonroot`, digest | `docker-deploy` |
+| `hugo` | Official Hugo image (extended); its tag sets the Hugo version | `cloudflare-pages` |
+| `node` | Node.js image; its tag's major sets the Node version | `cloudflare-pages` |
 
 The file is never built. It's a Dockerfile so that Dependabot (weekly, docker ecosystem) opens PRs to bump the tags and digests.
 
@@ -21,9 +23,10 @@ Check before merging a Go minor bump:
 
 ## How workflows use the pins
 
-The [`versions`](../.github/actions/versions/action.yml) composite action reads the file and outputs `go-version`, `go-image`, `alpine-image` and `distroless-image`. The reusable workflows call it at `@main`:
+The [`versions`](../.github/actions/versions/action.yml) composite action reads the file and outputs `go-version`, `go-image`, `alpine-image`, `distroless-image`, `hugo-version` and `node-version`. The reusable workflows call it at `@main`:
 
 - **`go-ci`, `go-binary-release`:** the [`setup-go`](../.github/actions/setup-go/action.yml) composite action installs the pinned Go version and sets `GOTOOLCHAIN=local`, which stops Go from downloading a different toolchain. A `go-version` input still overrides the pin.
+- **`cloudflare-pages`:** installs the pinned Hugo (`hugo-version`, without the `v`) and Node (`node-version`, the major) unless the caller sets `hugo-version` / `node-version`. Only the tags are used; the images are never pulled.
 - **`docker-deploy`:** passes the build args `GO_IMAGE`, `ALPINE_IMAGE`, `DISTROLESS_IMAGE` and `GO_VERSION` (bare version, kept for existing Dockerfiles), and records the pins in the image labels `com.bluefunda.pins.*`.
 
 Dockerfiles consume the build args as described in [the Dockerfile standard](dockerfile.md).

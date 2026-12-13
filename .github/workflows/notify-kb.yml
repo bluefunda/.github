@@ -1,0 +1,43 @@
+name: Notify KB of Docs Changes
+
+# Reusable workflow: call it from any bluefunda repo to trigger a kb rebuild
+# when documentation changes. It sends a `docs-updated` repository dispatch to
+# bluefunda/kb, whose sync workflow then syncs the repo docs.
+#
+# Usage in a source repo's workflow:
+#
+#   on:
+#     push:
+#       branches: [main]
+#       paths:
+#         - "docs/**"
+#         - "README.md"
+#
+#   jobs:
+#     notify-kb:
+#       uses: bluefunda/.github/.github/workflows/notify-kb.yml@main
+#       secrets:
+#         token: ${{ secrets.KB_DISPATCH_TOKEN }}
+
+on:
+  workflow_call:
+    secrets:
+      token:
+        required: true
+        description: "GitHub token with repo dispatch permission on bluefunda/kb"
+
+jobs:
+  dispatch:
+    runs-on: ${{ github.event.repository.private && 'self-hosted' || 'ubuntu-latest' }}
+    steps:
+      - name: Trigger KB rebuild
+        env:
+          TOKEN: ${{ secrets.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref }}
+        run: |
+          curl -fsS -X POST \
+            -H "Accept: application/vnd.github.v3+json" \
+            -H "Authorization: token $TOKEN" \
+            https://api.github.com/repos/bluefunda/kb/dispatches \
+            -d "{\"event_type\":\"docs-updated\",\"client_payload\":{\"repo\":\"$REPO\",\"ref\":\"$REF\"}}"
