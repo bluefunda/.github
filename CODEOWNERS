@@ -1,2 +1,3 @@
-# Global owner — applies to every file in every repo that lacks its own CODEOWNERS.
-* @bluefunda/maintainers
+# Reviewers requested on every change to this repo (the shared workflows apply to
+# every repo in the org). Branch protection requires one approving review.
+* @phanikumarps @nirmal-bluefunda
