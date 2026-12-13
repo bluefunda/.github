@@ -16,18 +16,22 @@ on:
         type: string
         default: '.'
       build-command:
+        description: 'Command for the build job. Empty string skips the job.'
         required: false
         type: string
         default: 'npm run build'
       test-command:
+        description: 'Command for the test job. Empty string skips the job.'
         required: false
         type: string
         default: 'npm test'
       typecheck-command:
+        description: 'Command for the typecheck job. Empty string skips the job.'
         required: false
         type: string
         default: 'npm run typecheck'
       lint-command:
+        description: 'Command for the lint job. Empty string skips the job.'
         required: false
         type: string
         default: 'npm run lint'
@@ -44,6 +48,7 @@ on:
 jobs:
   typecheck:
     name: Type Check
+    if: inputs.typecheck-command != ''
     runs-on: ${{ inputs.runner || (github.event.repository.private && 'self-hosted') || 'ubuntu-latest' }}
     defaults:
       run:
@@ -60,6 +65,7 @@ jobs:
 
   test:
     name: Test
+    if: inputs.test-command != ''
     runs-on: ${{ inputs.runner || (github.event.repository.private && 'self-hosted') || 'ubuntu-latest' }}
     defaults:
       run:
@@ -76,6 +82,7 @@ jobs:
 
   build:
     name: Build
+    if: inputs.build-command != ''
     runs-on: ${{ inputs.runner || (github.event.repository.private && 'self-hosted') || 'ubuntu-latest' }}
     defaults:
       run:
@@ -92,6 +99,7 @@ jobs:
 
   lint:
     name: Lint
+    if: inputs.lint-command != ''
     runs-on: ${{ inputs.runner || (github.event.repository.private && 'self-hosted') || 'ubuntu-latest' }}
     defaults:
       run:

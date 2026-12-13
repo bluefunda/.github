@@ -33,10 +33,11 @@ Release → docker-deploy → gitops (Komodo) + github-release-notes
 - `go-review.yml` — posts an advisory review as a PR comment, run by BlueFunda AI (`bai`, headless, no tools; `model` input, default `qwen-coder`) as a service user; needs `BAI_CLIENT_SECRET` (and `BAI_CLIENT_ID` if not `bai-review`), skips with a note without it
 - `go-ci.yml` — build, test, lint with the pinned Go version; use `goprivate: github.com/bluefunda/*` for repos with private deps, `runner: self-hosted` for private repos
 - `ts-review.yml` — the same for TypeScript
-- `ts-ci.yml` — typecheck, test, build, lint for TypeScript/Node.js repos
+- `ts-ci.yml` — typecheck, test, build, lint for TypeScript/Node.js repos; set a `*-command` input to `''` to skip that job (e.g. a repo with no tests)
 - `release-please.yml` — version bump, CHANGELOG, release PR; outputs `release_created` + `tag_name`; `auto-merge: true` approves and auto-merges the release PR
 - `docker-deploy.yml` — build image, push GHCR, update gitops compose file for Komodo; checks the Dockerfile standard (`dockerfile-policy: warn|enforce|off`, default `warn`)
 - `github-release-notes.yml` — generate PR-based release notes via the release-foundry tool (release-foundry is the tool; its workflow copies forward here)
+- `vscode-extension-publish.yml` — `npm ci`, build (`build-command`, default `npm run compile`), `vsce publish` to the VS Code Marketplace (`VSCE_PAT`); also `ovsx publish` to Open VSX when `OVSX_PAT` is passed; `ref` picks the tag to publish (call it when `release-please.yml` reports `release_created`)
 - `go-binary-release.yml` — GoReleaser + Homebrew tap for CLI tools; `goreleaser-runner: macos-latest` to sign/notarize darwin binaries (no Docker on macOS)
 - `pr-title-check.yml` — enforce conventional commit titles
 

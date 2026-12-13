@@ -1,0 +1,81 @@
+name: VS Code Extension Publish
+
+# Publishes a VS Code extension to the Visual Studio Marketplace and,
+# when OVSX_PAT is passed, to Open VSX. Call it after release-please
+# reports release_created, e.g.:
+#
+#   publish:
+#     needs: release
+#     if: ${{ needs.release.outputs.release_created }}
+#     uses: bluefunda/.github/.github/workflows/vscode-extension-publish.yml@main
+#     with:
+#       ref: ${{ needs.release.outputs.tag_name }}
+#     secrets:
+#       VSCE_PAT: ${{ secrets.VSCE_PAT }}
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        description: 'Node.js version'
+        required: false
+        type: string
+        default: '20'
+      build-command:
+        description: 'Command run after npm ci and before publishing'
+        required: false
+        type: string
+        default: 'npm run compile'
+      ref:
+        description: 'Tag, branch or SHA to check out and publish. Empty (default) uses the commit that triggered the caller.'
+        required: false
+        type: string
+        default: ''
+      runner:
+        description: 'Runner label. Empty (default) picks by repository visibility: self-hosted for private repos, ubuntu-latest (GitHub-hosted) for public ones.'
+        required: false
+        type: string
+        default: ''
+    secrets:
+      VSCE_PAT:
+        description: 'Azure DevOps PAT with Marketplace (Manage) scope for the extension publisher'
+        required: true
+      OVSX_PAT:
+        description: 'Open VSX access token. Omit to skip publishing to Open VSX.'
+        required: false
+
+jobs:
+  publish:
+    name: Publish to VS Code Marketplace
+    runs-on: ${{ inputs.runner || (github.event.repository.private && 'self-hosted') || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+
+      - run: npm ci
+
+      - run: ${{ inputs.build-command }}
+
+      # Tokens go through the environment, never inlined into the script.
+      - name: Publish extension
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: npx @vscode/vsce publish -p "$VSCE_PAT"
+
+      - name: Publish to Open VSX
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          if [ -z "$OVSX_PAT" ]; then
+            echo "OVSX_PAT not set; skipping Open VSX."
+            exit 0
+          fi
+          npx ovsx publish -p "$OVSX_PAT"

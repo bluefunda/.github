@@ -42,10 +42,12 @@ uses: bluefunda/.github/.github/workflows/<name>.yml@main
 |---|---|---|
 | `go-review.yml` | PR opened / updated | Advisory review comment by BlueFunda AI (`bai`) |
 | `go-ci.yml` | PR + push to main | Build, test, lint |
+| `ts-ci.yml` | PR + push to main | Typecheck, test, build, lint (empty `*-command` skips a job) |
 | `release-please.yml` | Push to main | Version bump + CHANGELOG + release PR |
 | `docker-deploy.yml` | After release | Check Dockerfile standard, build image, push GHCR, update gitops |
 | `github-release-notes.yml` | After release | Generate release notes via release-foundry |
 | `go-binary-release.yml` | After release | GoReleaser binary + Homebrew tap |
+| `vscode-extension-publish.yml` | After release | Publish a VS Code extension to the Marketplace (`VSCE_PAT`), and to Open VSX when `OVSX_PAT` is passed |
 | `pr-title-check.yml` | PR opened / updated | Enforce conventional commit titles |
 
 ---
@@ -72,6 +74,7 @@ Required org secrets (already configured for private repos):
 | Secret | Used by |
 |---|---|
 | `GH_PAT` | All workflows that push commits or access private modules |
+| `VSCE_PAT` (+ optional `OVSX_PAT`) | `vscode-extension-publish.yml`: per-repo secrets of VS Code extension repos |
 | `BAI_CLIENT_SECRET` (+ `BAI_CLIENT_ID` if not `bai-review`) | `go-review.yml`, `ts-review.yml`: the reviewing service user's confidential Keycloak client (client-credentials grant) |
 
 ---
