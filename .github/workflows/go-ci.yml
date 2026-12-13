@@ -180,7 +180,12 @@ jobs:
           echo "$dir" >> "$GITHUB_PATH"
         working-directory: .
 
+      # golangci-lint takes a lock file in the system temp dir, which every
+      # self-hosted runner on a machine shares, so concurrent lint jobs failed
+      # with "parallel golangci-lint is running". A temp dir per job.
       - uses: golangci/golangci-lint-action@v9
+        env:
+          TMPDIR: ${{ runner.temp }}
         with:
           install-mode: none
           working-directory: ${{ inputs.working-directory }}
