@@ -56,13 +56,14 @@ jobs:
       GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
     steps:
       # The PR-review prompt, plus the checklist sections of the ts-review
-      # audit prompt (sections 1-7; its "Deliverables" ask for a repository
-      # audit, which a diff can't support).
+      # skill (plugins/bluefunda-dev/skills/ts-review/SKILL.md, sections 1-7;
+      # its "Deliverables" ask for a repository audit, which a diff can't
+      # support).
       - name: Fetch review prompts
         run: |
           gh api repos/bluefunda/.github/contents/review/pr-review.md \
             --jq '.content' | base64 -d > "$RUNNER_TEMP/pr-review.md"
-          gh api repos/bluefunda/.github/contents/.claude/commands/ts-review.md \
+          gh api repos/bluefunda/.github/contents/plugins/bluefunda-dev/skills/ts-review/SKILL.md \
             --jq '.content' | base64 -d > "$RUNNER_TEMP/ts-review-prompt.md"
 
       - name: Get PR diff

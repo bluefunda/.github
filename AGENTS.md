@@ -8,8 +8,8 @@ This is the `bluefunda/.github` repo — org-wide CI/CD configuration for all bl
 |---|---|
 | `.github/workflows/` | Reusable workflows consumed by all bluefunda repos |
 | `.github/PULL_REQUEST_TEMPLATE.md` | Org-wide PR template |
-| `.claude/commands/go-review.md` | `/go-review` slash command — idiomatic Go audit prompt |
-| `.claude/commands/ts-review.md` | `/ts-review` slash command — idiomatic TypeScript audit prompt |
+| `.claude-plugin/marketplace.json` | The `bluefunda` Claude Code plugin marketplace (one plugin, `bluefunda-dev`) |
+| `plugins/bluefunda-dev/` | The `bluefunda-dev` plugin: skills `conventions` (org branch/commit/PR/release rules), `go-review`, `ts-review` (idiomatic audits, also the CI review checklists) and `change-request` (BlueRequests CRs via `bai requests mcp`) |
 | `review/pr-review.md` | Prompt for the CI reviews: one PR's diff, findings on changed lines only (`{{LANGUAGE}}` is filled in by the workflow) |
 | `.github/actions/versions/` | Org version pins (Go toolchain, base images) and the composite action that exposes them |
 | `.github/actions/setup-go/` | Composite action used by the Go workflows: pinned Go, `GOTOOLCHAIN=local`, private modules, optional protoc; safe on self-hosted runners |
@@ -44,7 +44,9 @@ Release → docker-deploy → gitops (Komodo) + github-release-notes
 
 - Do not duplicate workflow logic across repos — add it here and reference via `workflow_call`
 - Every workflow must work on self-hosted runners too: no `sudo`, no `git config --global` with tokens, per-job paths under `$RUNNER_TEMP`, rootless Docker
-- `go-review.yml` / `ts-review.yml` build their prompt at runtime from `review/pr-review.md` plus sections 1–7 (the checklists) of `.claude/commands/go-review.md` / `ts-review.md`; keep the `# 1. …` to `# 8. Deliverables` headings, which the workflows cut on
+- `go-review.yml` / `ts-review.yml` build their prompt at runtime from `review/pr-review.md` plus sections 1–7 (the checklists) of `plugins/bluefunda-dev/skills/go-review/SKILL.md` / `ts-review/SKILL.md`; keep the `# 1. …` to `# 8. Deliverables` headings, which the workflows cut on
+- Org conventions (branches, commits, PRs, releases) are written once, in `plugins/bluefunda-dev/skills/conventions/SKILL.md`; repos' `AGENTS.md` point to it instead of repeating them. Keep it in step with `.github/PULL_REQUEST_TEMPLATE.md` and `pr-title-check.yml`
+- Plugin and skill changes reach everyone on merge to `main` (no `version` in `plugin.json`); run `claude plugin validate .` before pushing
 - Go and base image versions are pinned once in `.github/actions/versions/Dockerfile` ([docs/versions.md](docs/versions.md)); never hard-code them in a workflow or repo
 - Dockerfiles must follow [docs/dockerfile.md](docs/dockerfile.md) — non-root runtime user, pinned base images, `GH_PAT` only via `.netrc` in the builder stage
 - `profile/README.md` is public-facing; keep it product-focused, not engineering-internal

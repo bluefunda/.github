@@ -1,6 +1,6 @@
 # bluefunda/.github
 
-Org-wide GitHub configuration: reusable workflows, PR templates, Claude Code commands, and branch protection defaults.
+Org-wide GitHub configuration: reusable workflows, PR templates, the `bluefunda` Claude Code plugin marketplace, and branch protection defaults.
 
 ---
 
@@ -76,9 +76,58 @@ Required org secrets (already configured for private repos):
 
 ---
 
-## Claude Code Commands
+## Claude Code Plugin
 
-[`.claude/commands/go-review.md`](.claude/commands/go-review.md) — the `/go-review` slash command prompt. Available in any Claude Code session opened in a bluefunda repo. The CI review (`go-review.yml`) fetches its checklist sections (1–7) at runtime and wraps them in [`review/pr-review.md`](review/pr-review.md), a prompt for reviewing one PR's diff: findings on changed lines only, no repository-wide summary or score.
+This repo is a Claude Code plugin marketplace, `bluefunda` ([`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json)), with one plugin, `bluefunda-dev` ([`plugins/bluefunda-dev/`](plugins/bluefunda-dev/)). Its skills replace the copies of `.claude/commands/*.md` and of the "Git and Branch Conventions" text that used to live in every repo:
+
+| Skill | What it does |
+|---|---|
+| [`conventions`](plugins/bluefunda-dev/skills/conventions/SKILL.md) | Branches, Conventional Commits, PR title and body, releases, shared CI: the org rules, written once |
+| [`go-review`](plugins/bluefunda-dev/skills/go-review/SKILL.md) | Idiomatic Go review; scope: none (whole repo), `diff`, a PR number, or paths |
+| [`ts-review`](plugins/bluefunda-dev/skills/ts-review/SKILL.md) | Idiomatic TypeScript review; same scopes |
+| [`change-request`](plugins/bluefunda-dev/skills/change-request/SKILL.md) | Create, find, stage and link BlueRequests change requests through `bai requests mcp` |
+
+Claude uses a skill when the task matches its description, or you call it by name: `/bluefunda-dev:go-review diff`.
+
+The review skills are the single source of truth for the CI reviews too: `go-review.yml` / `ts-review.yml` fetch `plugins/bluefunda-dev/skills/<go|ts>-review/SKILL.md` at runtime, keep its checklist sections (`# 1.` up to `# 8. Deliverables`) and wrap them in [`review/pr-review.md`](review/pr-review.md), a prompt for reviewing one PR's diff. Keep those headings when editing the skills.
+
+### Rolling it out (org Owner, once)
+
+An Owner adds this to the organization's managed settings for Claude Code in the claude.ai admin console. Every member then gets the plugin installed and enabled, and updated when this repo's `main` changes:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "bluefunda": {
+      "source": {
+        "source": "github",
+        "repo": "bluefunda/.github"
+      },
+      "autoUpdate": true
+    }
+  },
+  "enabledPlugins": {
+    "bluefunda-dev@bluefunda": true
+  }
+}
+```
+
+`plugin.json` deliberately has no `version`: Claude Code then uses the commit SHA of the plugin directory as its version, so every change merged to `main` is picked up by `autoUpdate` (at the next launch or `/reload-plugins`) without a version bump.
+
+### Per repo and per person
+
+- Each repo commits a `.claude/settings.json` with the same `extraKnownMarketplaces` and `enabledPlugins` entries (without `autoUpdate`), as [`template-go`](https://github.com/bluefunda/template-go) and [`template-ts`](https://github.com/bluefunda/template-ts) do. Once someone trusts the repo, that registers the marketplace and turns the plugin on, but does not download it: without the managed settings above, each person installs it once (below).
+- Without managed settings, install it yourself:
+
+  ```
+  /plugin marketplace add bluefunda/.github
+  /plugin install bluefunda-dev@bluefunda
+  ```
+
+  or, from a shell: `claude plugin marketplace add bluefunda/.github && claude plugin install bluefunda-dev@bluefunda`. Updates then need `autoUpdate` (managed settings) or `claude plugin update bluefunda-dev@bluefunda`.
+
+- Repos keep their own `AGENTS.md` for repo-specific facts (build, test, layout, secrets) and point to the `conventions` skill for the org rules. Claude Code reads `AGENTS.md` natively from v2.1.277; a `CLAUDE.md` containing `@AGENTS.md` covers older versions.
+- BlueFunda AI (`bai`) reads the same `SKILL.md` format from `~/.bai/skills/<name>/` and `<repo>/.bai/skills/<name>/`; copy or link a skill directory there to use it in `bai`.
 
 ---
 

@@ -1,0 +1,16 @@
+{
+  "name": "bluefunda",
+  "owner": {
+    "name": "BlueFunda"
+  },
+  "metadata": {
+    "description": "BlueFunda's Claude Code plugins: org conventions, code review and BlueRequests change requests."
+  },
+  "plugins": [
+    {
+      "name": "bluefunda-dev",
+      "source": "./plugins/bluefunda-dev",
+      "description": "BlueFunda engineering conventions (branches, commits, PRs, releases), Go and TypeScript reviews, and BlueRequests change requests."
+    }
+  ]
+}
