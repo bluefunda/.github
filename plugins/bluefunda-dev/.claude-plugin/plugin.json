@@ -1,0 +1,10 @@
+{
+  "name": "bluefunda-dev",
+  "description": "BlueFunda engineering conventions (branches, commits, PRs, releases), Go and TypeScript reviews, and BlueRequests change requests.",
+  "author": {
+    "name": "BlueFunda"
+  },
+  "homepage": "https://github.com/bluefunda/.github",
+  "repository": "https://github.com/bluefunda/.github",
+  "license": "Apache-2.0"
+}
