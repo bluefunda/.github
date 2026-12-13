@@ -1,0 +1,256 @@
+name: Cloudflare Pages
+
+# Reusable workflow: builds a static site (Hugo and/or Node) and deploys it to
+# Cloudflare Pages with wrangler (direct upload). Pushes to the project's
+# production branch deploy production; every other branch and every PR gets a
+# preview deployment named after its branch.
+#
+# The Cloudflare project must not also build from Git (Cloudflare's automatic
+# Git deployments), or every push deploys twice. See README.md.
+#
+# Build steps run in this order, all from the repository root:
+#   checkout -> Node -> Hugo -> Dart Sass -> cosign -> npm ci
+#   -> pre-build-command -> build-command -> post-build-command -> deploy
+#
+# The commands get these environment variables:
+#   PAGES_BRANCH     the Pages branch being deployed (see the branch input)
+#   CF_PAGES_BRANCH  the same, for build scripts written for Cloudflare's builder
+#   GH_TOKEN, GITHUB_TOKEN  the GH_PAT secret, when the caller passes one
+# GITHUB_EVENT_NAME is the caller's event, so a command can do PR-only or
+# production-only work with: [ "$GITHUB_EVENT_NAME" = pull_request ]
+
+on:
+  workflow_call:
+    inputs:
+      project-name:
+        description: Cloudflare Pages project name
+        required: true
+        type: string
+      output-dir:
+        description: Directory the build writes and wrangler uploads
+        required: false
+        type: string
+        default: public
+      branch:
+        description: >
+          Pages branch to deploy. Empty (default) uses the PR head branch, or the
+          pushed branch, so PRs get preview deployments and the production
+          branch deploys production.
+        required: false
+        type: string
+        default: ''
+      build-command:
+        description: Command that builds the site into output-dir
+        required: false
+        type: string
+        default: hugo --minify
+      pre-build-command:
+        description: Optional command run before build-command (lint, fetch assets, ...)
+        required: false
+        type: string
+        default: ''
+      post-build-command:
+        description: Optional command run after build-command, before deploying (checks on the output)
+        required: false
+        type: string
+        default: ''
+      hugo:
+        description: Install Hugo (extended edition)
+        required: false
+        type: boolean
+        default: true
+      hugo-version:
+        description: Hugo version (e.g. 0.161.1). Empty uses the org pin (docs/versions.md).
+        required: false
+        type: string
+        default: ''
+      node-version:
+        description: >
+          Node.js version. Empty uses the org pin (docs/versions.md). Node is
+          always installed: wrangler runs on it, and self-hosted runners have none.
+        required: false
+        type: string
+        default: ''
+      npm-ci:
+        description: Run npm ci (with the npm cache) before the build commands. Needs package-lock.json.
+        required: false
+        type: boolean
+        default: false
+      dart-sass-version:
+        description: Dart Sass release to put on PATH (e.g. 1.107.1). Empty skips it.
+        required: false
+        type: string
+        default: ''
+      dart-sass-sha256:
+        description: sha256 of dart-sass-<version>-linux-x64.tar.gz. Required with dart-sass-version.
+        required: false
+        type: string
+        default: ''
+      cosign-version:
+        description: cosign release to install (e.g. v2.6.4), for build commands that verify signed downloads. Empty skips it.
+        required: false
+        type: string
+        default: ''
+      fetch-depth:
+        description: Commits to fetch (0 = full history, for Hugo GitInfo with real dates)
+        required: false
+        type: number
+        default: 1
+      timeout-minutes:
+        description: Job timeout
+        required: false
+        type: number
+        default: 30
+      runner:
+        description: >
+          Runner label. Empty picks by repository visibility: self-hosted for
+          private repos, ubuntu-latest for public ones. Private repos with a
+          schedule trigger should pass self-hosted: scheduled events carry no
+          repository in their payload, so visibility can't be read.
+        required: false
+        type: string
+        default: ''
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        description: Cloudflare API token with Pages edit permission
+        required: false
+      CLOUDFLARE_ACCOUNT_ID:
+        description: Cloudflare account ID
+        required: false
+      GH_PAT:
+        description: GitHub PAT exposed to the build commands as GH_TOKEN and GITHUB_TOKEN
+        required: false
+    outputs:
+      deployment-url:
+        description: URL of this deployment (empty when the deploy was skipped)
+        value: ${{ jobs.deploy.outputs.deployment-url }}
+      pages-branch:
+        description: Pages branch deployed
+        value: ${{ jobs.deploy.outputs.pages-branch }}
+
+jobs:
+  deploy:
+    name: Build and deploy
+    runs-on: ${{ inputs.runner || (github.event.repository.private && 'self-hosted') || 'ubuntu-latest' }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+      deployments: write
+    outputs:
+      deployment-url: ${{ steps.deploy.outputs.deployment-url }}
+      pages-branch: ${{ steps.branch.outputs.name }}
+    env:
+      PAGES_BRANCH: ${{ inputs.branch || github.head_ref || github.ref_name }}
+      CF_PAGES_BRANCH: ${{ inputs.branch || github.head_ref || github.ref_name }}
+    steps:
+      - name: Resolve Pages branch
+        id: branch
+        run: echo "name=$PAGES_BRANCH" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ inputs.fetch-depth }}
+          persist-credentials: false
+
+      # Only when a version is left to the org pin: callers that set both
+      # don't depend on the pin file.
+      - name: Resolve org version pins
+        id: pins
+        if: inputs.node-version == '' || (inputs.hugo && inputs.hugo-version == '')
+        uses: bluefunda/.github/.github/actions/versions@main
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ inputs.node-version || steps.pins.outputs.node-version }}
+          cache: ${{ inputs.npm-ci && 'npm' || '' }}
+
+      - uses: peaceiris/actions-hugo@v3
+        if: inputs.hugo
+        with:
+          hugo-version: ${{ inputs.hugo-version || steps.pins.outputs.hugo-version }}
+          extended: true
+
+      - name: Install Dart Sass
+        if: inputs.dart-sass-version != ''
+        env:
+          DART_SASS_VERSION: ${{ inputs.dart-sass-version }}
+          DART_SASS_SHA256: ${{ inputs.dart-sass-sha256 }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DART_SASS_SHA256" ]; then
+            echo "::error::dart-sass-sha256 is required with dart-sass-version"
+            exit 1
+          fi
+          TGZ="dart-sass-${DART_SASS_VERSION}-linux-x64.tar.gz"
+          curl -fsSLo "$RUNNER_TEMP/$TGZ" "https://github.com/sass/dart-sass/releases/download/${DART_SASS_VERSION}/$TGZ"
+          echo "${DART_SASS_SHA256}  $RUNNER_TEMP/$TGZ" | sha256sum -c -
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/$TGZ"
+          echo "$RUNNER_TEMP/dart-sass" >> "$GITHUB_PATH"
+
+      - uses: sigstore/cosign-installer@v3
+        if: inputs.cosign-version != ''
+        with:
+          cosign-release: ${{ inputs.cosign-version }}
+
+      - name: npm ci
+        if: inputs.npm-ci
+        run: npm ci
+
+      - name: Pre-build
+        if: inputs.pre-build-command != ''
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+        run: |
+          if [ -n "$GH_PAT" ]; then export GH_TOKEN="$GH_PAT" GITHUB_TOKEN="$GH_PAT"; fi
+          unset GH_PAT
+          ${{ inputs.pre-build-command }}
+
+      - name: Build
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+        run: |
+          if [ -n "$GH_PAT" ]; then export GH_TOKEN="$GH_PAT" GITHUB_TOKEN="$GH_PAT"; fi
+          unset GH_PAT
+          ${{ inputs.build-command }}
+
+      - name: Post-build
+        if: inputs.post-build-command != ''
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+        run: |
+          if [ -n "$GH_PAT" ]; then export GH_TOKEN="$GH_PAT" GITHUB_TOKEN="$GH_PAT"; fi
+          unset GH_PAT
+          ${{ inputs.post-build-command }}
+
+      # Dependabot runs get no Cloudflare secrets; the build above is their check.
+      - name: Check Cloudflare secrets
+        if: github.actor != 'dependabot[bot]'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          missing=""
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          if [ -n "$missing" ]; then
+            echo "::error::secrets not passed or not set for this repository:$missing"
+            exit 1
+          fi
+
+      - name: Deploy to Cloudflare Pages
+        id: deploy
+        if: github.actor != 'dependabot[bot]'
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # Unquoted: wrangler-action splits the command on spaces itself.
+          command: pages deploy ${{ inputs.output-dir }} --project-name=${{ inputs.project-name }} --branch=${{ steps.branch.outputs.name }}
+
+      - name: Summary
+        if: steps.deploy.outputs.deployment-url != ''
+        env:
+          URL: ${{ steps.deploy.outputs.deployment-url }}
+          PROJECT: ${{ inputs.project-name }}
+        run: |
+          echo "Deployed \`$PROJECT\` branch \`$PAGES_BRANCH\` to $URL" >> "$GITHUB_STEP_SUMMARY"

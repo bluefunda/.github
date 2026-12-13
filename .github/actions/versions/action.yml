@@ -16,6 +16,12 @@ outputs:
   distroless-image:
     description: Distroless static nonroot runtime image, tag and digest
     value: ${{ steps.pins.outputs.distroless-image }}
+  hugo-version:
+    description: Hugo version, without the leading v (e.g. 0.161.1)
+    value: ${{ steps.pins.outputs.hugo-version }}
+  node-version:
+    description: Node.js major version (e.g. 24)
+    value: ${{ steps.pins.outputs.node-version }}
 
 runs:
   using: composite
@@ -35,7 +41,9 @@ runs:
         GO_IMAGE=$(image go)
         ALPINE_IMAGE=$(image alpine)
         DISTROLESS_IMAGE=$(image distroless)
-        for v in GO_IMAGE ALPINE_IMAGE DISTROLESS_IMAGE; do
+        HUGO_IMAGE=$(image hugo)
+        NODE_IMAGE=$(image node)
+        for v in GO_IMAGE ALPINE_IMAGE DISTROLESS_IMAGE HUGO_IMAGE NODE_IMAGE; do
           if [ -z "${!v}" ]; then
             echo "::error::$v not found in $PINS"
             exit 1
@@ -46,10 +54,20 @@ runs:
         GO_VERSION="${GO_IMAGE#golang:}"
         GO_VERSION="${GO_VERSION%%[-@]*}"
 
+        # ghcr.io/gohugoio/hugo:v0.161.1@sha256:... -> 0.161.1
+        HUGO_VERSION="${HUGO_IMAGE%%@*}"
+        HUGO_VERSION="${HUGO_VERSION##*:v}"
+
+        # node:24-alpine@sha256:... -> 24
+        NODE_VERSION="${NODE_IMAGE#node:}"
+        NODE_VERSION="${NODE_VERSION%%[-@]*}"
+
         {
           echo "go-version=$GO_VERSION"
           echo "go-image=$GO_IMAGE"
           echo "alpine-image=$ALPINE_IMAGE"
           echo "distroless-image=$DISTROLESS_IMAGE"
+          echo "hugo-version=$HUGO_VERSION"
+          echo "node-version=$NODE_VERSION"
         } >> "$GITHUB_OUTPUT"
-        echo "Go $GO_VERSION | $GO_IMAGE | $ALPINE_IMAGE | $DISTROLESS_IMAGE"
+        echo "Go $GO_VERSION | $GO_IMAGE | $ALPINE_IMAGE | $DISTROLESS_IMAGE | Hugo $HUGO_VERSION | Node $NODE_VERSION"
