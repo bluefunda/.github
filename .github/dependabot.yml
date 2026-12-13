@@ -14,6 +14,10 @@ updates:
       - infrastructure
 
   # Org-wide Go toolchain and base image pins (see docs/versions.md).
+    groups:
+      github-actions:
+        patterns:
+          - "*"
   - package-ecosystem: docker
     directory: /.github/actions/versions
     schedule:
@@ -21,3 +25,10 @@ updates:
       day: monday
     labels:
       - infrastructure
+    groups:
+      docker-images:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
