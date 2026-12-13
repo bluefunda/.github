@@ -45,6 +45,7 @@ Release → docker-deploy → gitops (Komodo) + github-release-notes
 
 ## Conventions
 
+- Third-party actions are pinned by commit SHA with the version as a trailing comment (`uses: owner/action@<sha> # v7`); Dependabot's github-actions updates keep both current. Never use a bare tag or branch for an action outside `bluefunda/`
 - Do not duplicate workflow logic across repos — add it here and reference via `workflow_call`
 - Every workflow must work on self-hosted runners too: no `sudo`, no `git config --global` with tokens, per-job paths under `$RUNNER_TEMP`, rootless Docker
 - `go-review.yml` / `ts-review.yml` build their prompt at runtime from `review/pr-review.md` plus sections 1–7 (the checklists) of `plugins/bluefunda-dev/skills/go-review/SKILL.md` / `ts-review/SKILL.md`; keep the `# 1. …` to `# 8. Deliverables` headings, which the workflows cut on
