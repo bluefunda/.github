@@ -126,10 +126,10 @@ jobs:
       # Available for a repo's .goreleaser.yml to opt in to the sboms and signs
       # pipes; GoReleaser only invokes the tools its configured pipes name.
       - name: Install syft (GoReleaser SBOM pipe)
-        uses: anchore/sbom-action/download-syft@e22c389904149dbc22b58101806040fa8d37a610 # v0
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
 
       - name: Install cosign (GoReleaser signing pipe)
-        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           # Last v2.x: cosign v3 dropped the --output-signature/--output-certificate
           # flags GoReleaser's signs pipe passes.
